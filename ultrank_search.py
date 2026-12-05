@@ -158,7 +158,7 @@ def retrieve_events_by_player(start_time, end_time, player):
                       start_time <= event['tournament']['startAt'] and event['tournament']['startAt'] <= end_time 
                       and event['numEntrants'] != None and event['numEntrants'] >= ENTRANT_MIN)]
             for event in events:
-                event_ids.append(event['id'])
+                event_ids.append(str(event['id']))
         except Exception as e:
             print(e)
             print(player_events)
