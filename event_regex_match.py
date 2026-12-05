@@ -1,29 +1,27 @@
 import re
 
-def list_regex_match(haystack: str, series: list):
-    for needle in series:
+def list_regex_match(haystack: str, series: list, category: str, rv: any):
+    for needle, priority in series:
+        if rv is not None and rv[2] >= priority:
+            continue
         if re.search(needle.lower(), haystack.lower()): # is lower here fine?
-            return "Regex matched: " + needle
-    return False
+            return [category, "Regex matched: " + needle, priority]
+    return rv
 
 def regex_match(event_str: str,
                 tournament_str: str,
                 ranked_series: list,
                 unranked_series: list,
                 online_series: list):
-    if rv := list_regex_match(event_str, online_series):
-        return ["online", rv]
-    if rv := list_regex_match(tournament_str, online_series):
-        return ["online", rv]
-
-    if rv := list_regex_match(event_str, unranked_series):
-        return ["unranked", rv]
-    if rv := list_regex_match(tournament_str, unranked_series):
-        return ["unranked", rv]
-
-    if rv := list_regex_match(event_str, ranked_series):
-        return ["ranked", rv]
-    if rv := list_regex_match(tournament_str, ranked_series):
-        return ["ranked", rv]
-
-    return None
+    rv = None
+    rv = list_regex_match(event_str, online_series, "online", rv)
+    rv = list_regex_match(tournament_str, online_series, "online", rv)
+    rv = list_regex_match(event_str, ranked_series, "ranked", rv)
+    rv = list_regex_match(tournament_str, ranked_series, "ranked", rv)
+    rv = list_regex_match(event_str, unranked_series, "unranked", rv)
+    rv = list_regex_match(tournament_str, unranked_series, "unranked", rv)
+    if rv is None:
+        return None
+    else:
+        return [rv[0], rv[1]]
+    return rv

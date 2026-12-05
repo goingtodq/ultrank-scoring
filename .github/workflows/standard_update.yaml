@@ -27,7 +27,7 @@ jobs:
         run: |
           START_DATE=$(date -u -d "-7 days" +%Y-%m-%d)
           END_DATE=$(date -u -d "+6 months" +%Y-%m-%d)
-          printf "%s\n%s\n" "$START_DATE" "$END_DATE" > input.txt
+          printf "%s\n%s\n" "$START_DATE" "$END_DATE" "2026-07-10" > input.txt
 
       - name: Run script
         env:

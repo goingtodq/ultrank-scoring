@@ -356,8 +356,6 @@ def write_players(players):
     players_sheet = main_sheet.worksheet("players-needing-updates")
     players_data = players_sheet.get("A2:B")
     
-    print(players_data)
-
     new_players = list()
     for player in players_data:
         if len(player) < 2:
@@ -383,6 +381,15 @@ def write_script_endtime():
     events_sheet = main_sheet.worksheet(EVENTS_SHEET)
     events_sheet.update_acell("A1", "Last update by script: " + datetime.now(ZoneInfo("UTC")).replace(tzinfo=None).isoformat(timespec="seconds"))
 
+def _format_event_regex(regex):
+    result = list()
+    for _list in regex:
+        if len(_list) < 3:
+            result.append((_list[0], 0))
+        else:
+            result.append((_list[0], int(_list[2])))
+    return result
+
 def fetch_event_regex():
     authorize()
     main_sheet = client.open_by_url(TTS_SHEET)
@@ -390,8 +397,8 @@ def fetch_event_regex():
     unranked_series_sheet = main_sheet.worksheet(UNRANKED_SERIES_SHEET)
     online_series_sheet = main_sheet.worksheet(ONLINE_SERIES_SHEET)
 
-    ranked_series = list(itertools.chain.from_iterable(ranked_series_sheet.get("A2:A")))
-    unranked_series = list(itertools.chain.from_iterable(unranked_series_sheet.get("A2:A")))
-    online_series = list(itertools.chain.from_iterable(online_series_sheet.get("A2:A")))
+    ranked_series = _format_event_regex(ranked_series_sheet.get("A2:C"))
+    unranked_series = _format_event_regex(unranked_series_sheet.get("A2:C"))
+    online_series = _format_event_regex(online_series_sheet.get("A2:C"))
 
     return ranked_series, unranked_series, online_series

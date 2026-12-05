@@ -6,7 +6,7 @@ import traceback
 from datetime import datetime, timezone
 from ultrank_bulk import bulk_score, write_results
 from ultrank_tiering import Addresses
-from sheets_io import fetch_updated_at, write_updated_at, write_cached_addresses, write_script_endtime
+from sheets_io import fetch_updated_at, write_updated_at, write_cached_addresses, write_script_endtime, fetch_updated_players, write_players
 
 ENTRANT_MIN = 8
 
@@ -76,8 +76,10 @@ def player_events_query(player_id, page=1, per_page=490):
         }
         nodes {
           slug
+          state
           updatedAt
           type
+          id
           numEntrants
           tournament {
             startAt
@@ -122,8 +124,7 @@ def retrieve_events_updated_at(start_time, end_time):
                     continue
 
                 try:
-                    events = [event for event in tournament['events'] if (
-                        event['videogame']['id'] == 1386 and event['numEntrants'] != None and event['numEntrants'] >= ENTRANT_MIN)]
+                    events = [event for event in tournament['events'] if (event['numEntrants'] != None and event['numEntrants'] >= ENTRANT_MIN)]
 
                     for event in events:
                         updated[str(event['id'])] = [event['updatedAt'], event['numEntrants'], event['state']]
@@ -141,20 +142,23 @@ def retrieve_events_updated_at(start_time, end_time):
 
 def retrieve_events_by_player(start_time, end_time, player):
     page = 1
-    event_slugs = []
+    event_ids = []
 
     while True:
         query, variables = player_events_query(player, page)
         resp = send_request(query, variables)      
+        
+        if resp['data']['player']['user'] is None:
+            return None
         player_events = resp['data']['player']['user']['events']['nodes']
+        
 
         try:
             events = [event for event in player_events if (
-                event['type'] == 1
-                and start_time <= event['tournament']['startAt'] and event['tournament']['startAt'] <= end_time 
-                and event['numEntrants'] != None and event['numEntrants'] >= ENTRANT_MIN)]
+                      start_time <= event['tournament']['startAt'] and event['tournament']['startAt'] <= end_time 
+                      and event['numEntrants'] != None and event['numEntrants'] >= ENTRANT_MIN)]
             for event in events:
-                event_slugs.append(event['slug'])
+                event_ids.append(event['id'])
         except Exception as e:
             print(e)
             print(player_events)
@@ -163,7 +167,8 @@ def retrieve_events_by_player(start_time, end_time, player):
         if page >= resp['data']['player']['user']['events']['pageInfo']['totalPages']:
             break
         page += 1
-    return event_slugs
+
+    return event_ids
 
 def determine_events_to_update(updated_at_tts, updated_at_startgg):
     UPDATED_AT_INDEX = 0
@@ -191,11 +196,23 @@ def determine_events_to_update(updated_at_tts, updated_at_startgg):
     return ids
 
 def determine_slugs_to_force_update(players, scan_time, end_time):
-    slugs = []
-    for player in players:
-        slugs = slugs + retrieve_events_by_player(scan_timestamp, end_time, player)
+    ids = []
+    skipped_players = []
 
-    return slugs
+    for player in players:
+        new_ids = retrieve_events_by_player(scan_time, end_time, player)
+        if new_ids is None:
+            skipped_players.append(player)
+        else:
+            ids += new_ids
+
+    for player in skipped_players:
+        players.remove(player)
+
+    for id in ids:
+        print("Player-driven update: ", id)
+
+    return ids
 
 if __name__ == '__main__':
     start_time_str = input('input starting time for search: ')
@@ -207,9 +224,9 @@ if __name__ == '__main__':
     end_timestamp = int(end_time.timestamp())
 
     # how far back must we go when updating player's values
-    # scan_time_str = input('player update scan starting time: ')
-    # scan_time = dateparser.parse(scan_time_str)
-    # scan_timestamp = int(scan_time.timestamp())
+    scan_time_str = input('player update scan starting time: ')
+    scan_time = dateparser.parse(scan_time_str)
+    scan_timestamp = int(scan_time.timestamp())
 
     print('using start timestamp {} and end timestamp {}'.format(
         str(start_timestamp), str(end_timestamp)))
@@ -222,9 +239,9 @@ if __name__ == '__main__':
 
     # read from the players list
     # find all events with these players and force add to the events needing updates
-    # players = fetch_updated_players()
-    # player_events_needing_updates = determine_slugs_to_force_update(players, scan_timestamp, end_timestamp)
-    # events_needing_updates = events_needing_updates + player_events_needing_updates
+    players = fetch_updated_players()
+    player_events_needing_updates = determine_slugs_to_force_update(players, scan_timestamp, end_timestamp)
+    events_needing_updates = events_needing_updates + player_events_needing_updates
 
     events = list(dict.fromkeys(events_needing_updates))
 
@@ -233,5 +250,5 @@ if __name__ == '__main__':
     write_cached_addresses(Addresses().addresses)
     write_results(results)
     write_updated_at(results, startgg_updated_at)
-    # write_players(players)
+    write_players(players)
     write_script_endtime()
