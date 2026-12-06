@@ -9,6 +9,7 @@ from ultrank_tiering import Addresses
 from sheets_io import fetch_updated_at, write_updated_at, write_cached_addresses, write_script_endtime, fetch_updated_players, write_players
 
 ENTRANT_MIN = 8
+SMASH_ULTIMATE_GAME_ID = 1386
 
 class Tournament:
     def __init__(self, name, slug, start_at):
@@ -124,7 +125,9 @@ def retrieve_events_updated_at(start_time, end_time):
                     continue
 
                 try:
-                    events = [event for event in tournament['events'] if (event['numEntrants'] != None and event['numEntrants'] >= ENTRANT_MIN)]
+                    events = [event for event in tournament['events'] if (
+                              event['numEntrants'] != None and event['numEntrants'] >= ENTRANT_MIN 
+                              and event['videogame']['id'] == SMASH_ULTIMATE_GAME_ID)]
 
                     for event in events:
                         updated[str(event['id'])] = [event['updatedAt'], event['numEntrants'], event['state']]
@@ -156,7 +159,8 @@ def retrieve_events_by_player(start_time, end_time, player):
         try:
             events = [event for event in player_events if (
                       start_time <= event['tournament']['startAt'] and event['tournament']['startAt'] <= end_time 
-                      and event['numEntrants'] != None and event['numEntrants'] >= ENTRANT_MIN)]
+                      and event['numEntrants'] != None and event['numEntrants'] >= ENTRANT_MIN)
+                      and event['videogame']['id'] == SMASH_ULTIMATE_GAME_ID]
             for event in events:
                 event_ids.append(str(event['id']))
         except Exception as e:
