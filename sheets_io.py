@@ -134,7 +134,7 @@ def write_events(data):
     main_sheet = client.open_by_url(TTS_SHEET)
     events_sheet = main_sheet.worksheet(EVENTS_SHEET)
 
-    events = events_sheet.get("A3:W")
+    events = events_sheet.get("A3:X")
     events_dict = create_events_dict(events, data)
 
     event_regex = fetch_event_regex()
